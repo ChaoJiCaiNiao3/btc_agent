@@ -35,7 +35,7 @@ def _parse_expiry(instrument_name: str) -> datetime | None:
 
 
 async def get_option_sentiment(currency: str = "BTC") -> dict[str, Any]:
-    """Deribit 期权原始数据（过滤：DTE 7-45天，近ATM ±15%，OI≥10）。"""
+    """Deribit 期权原始数据（过滤：DTE 7-45天，近ATM ±8%，OI≥50）。"""
     try:
         async with httpx.AsyncClient(
             timeout=DEFAULT_TIMEOUT, headers={"User-Agent": USER_AGENT}
@@ -64,16 +64,16 @@ async def get_option_sentiment(currency: str = "BTC") -> dict[str, Any]:
                 strike = float(parts[-2])
             except (ValueError, IndexError):
                 continue
-            if underlying and abs(strike - underlying) / underlying > 0.15:
+            if underlying and abs(strike - underlying) / underlying > 0.08:
                 continue
-            if (c.get("open_interest") or 0) < 10:
+            if (c.get("open_interest") or 0) < 50:
                 continue
             filtered.append(c)
 
         return {
             "ok": True,
             "currency": currency,
-            "filter": {"dte_min": 7, "dte_max": 45, "moneyness_pct": 15, "min_oi": 10},
+            "filter": {"dte_min": 7, "dte_max": 45, "moneyness_pct": 8, "min_oi": 50},
             "total_before_filter": len(all_results),
             "total_after_filter": len(filtered),
             "raw": {"book_summary_by_currency": filtered},

@@ -22,20 +22,11 @@ async def chat(req: ChatRequest) -> StreamingResponse:
         # 首先告知客户端本次使用的 session_id
         yield _sse({"type": "session", "session_id": session_id})
 
-        collected_text = ""
-
         async for event in agent_loop.run(history, req.message):
+            if event["type"] == "history":
+                store.save(session_id, event["messages"])
+                continue  # 不向客户端透出此内部事件
             yield _sse(event)
-
-            if event["type"] == "text":
-                collected_text += event["content"]
-
-            if event["type"] == "done":
-                # 保存对话历史
-                new_history = agent_loop.updated_history(
-                    history, req.message, collected_text
-                )
-                store.save(session_id, new_history)
 
     return StreamingResponse(
         event_stream(),

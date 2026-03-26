@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -28,6 +27,7 @@ async def run(
       {"type": "text",      "content": "..."}          # 文本流
       {"type": "tool_call", "name": "...", "status": "calling" | "done"}
       {"type": "error",     "content": "..."}
+      {"type": "history",   "messages": [...]}          # 完整对话历史（done 前）
       {"type": "done"}
     """
     history = [*history, {"role": "user", "content": user_message}]
@@ -64,6 +64,7 @@ async def run(
 
         # ── 推理结束 ───────────────────────────────────────────────────────
         if stop_reason == "end_turn":
+            yield {"type": "history", "messages": history}
             yield {"type": "done"}
             return
 
@@ -93,22 +94,11 @@ async def run(
 
         # 其他 stop_reason（max_tokens 等）
         yield {"type": "error", "content": f"unexpected stop_reason: {stop_reason}"}
+        yield {"type": "history", "messages": history}
         yield {"type": "done"}
         return
 
     # 超出最大迭代次数
     yield {"type": "error", "content": "agent loop exceeded max iterations"}
+    yield {"type": "history", "messages": history}
     yield {"type": "done"}
-
-
-def updated_history(
-    history: list[dict],
-    user_message: str,
-    assistant_text: str,
-) -> list[dict]:
-    """返回追加了本轮对话的新历史（用于持久化）。"""
-    return [
-        *history,
-        {"role": "user", "content": user_message},
-        {"role": "assistant", "content": assistant_text},
-    ]
